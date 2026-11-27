@@ -21,8 +21,6 @@ autocmd FileType php,blade,twig,html,css,javascript
       \ setlocal tabstop=2 shiftwidth=2 softtabstop=2 expandtab
 
 " ---------- Visual ----------
-set number
-set relativenumber
 set list
 set listchars=eol:¬,tab:»\ ,trail:§
 set incsearch
@@ -37,7 +35,10 @@ let NERDTreeIgnore = ['\.pyc$', '\.class$']
 set pastetoggle=<F2>
 
 " ---------- E-mail (mutt) ----------
-autocmd FileType mail setlocal textwidth=72 spell spelllang=pt_br
+" Sem quebra automática: cada parágrafo fica numa linha só (o leitor de
+" e-mail do destinatário ajusta à largura da tela). wrap/linebreak só
+" mostram as linhas longas quebradas na tela, sem alterar o arquivo.
+autocmd FileType mail setlocal textwidth=0 wrap linebreak spell spelllang=pt_br
 
 " =====================================================================
 "  Claude no e-mail
@@ -105,7 +106,9 @@ function! s:Claude(prompt) abort
 endfunction
 
 let s:regras = "Regras de formato:\n"
-      \ . "- Texto puro, sem markdown, com linhas de no máximo 72 colunas.\n"
+      \ . "- Texto puro, sem markdown.\n"
+      \ . "- Não quebre linhas dentro de um parágrafo: cada parágrafo numa única\n"
+      \ . "  linha, e parágrafos separados por uma linha em branco.\n"
       \ . "- Não inclua assinatura (nome, cargo, contatos) nem a linha '-- '.\n"
       \ . "- Não invente fatos, datas ou compromissos que o autor não mencionou.\n"
       \ . "- Devolva SOMENTE o texto final, sem comentários antes ou depois.\n"
