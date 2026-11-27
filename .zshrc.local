@@ -38,7 +38,9 @@ if [[ -d /etc/profile.d ]]; then
   unset i
 fi
 
-# ---------- tmux: o primeiro terminal é sempre tmux, os demais são normais ----------
-if [[ -o interactive && -z $TMUX ]] && ! tmux ls 2>/dev/null | grep -q attached; then
-  tmux
+# tmux: o primeiro terminal é sempre tmux. O segundo é normal.
+if tmux ls 2>/dev/null | grep -q attached ; then
+    echo ""
+else
+tmux #default
 fi
