@@ -1,80 +1,234 @@
-" Meus atalhos:
-set pastetoggle=<F2>
-map <F3> :let &colorcolumn=join(range(81,999),",")<CR>
-map <F4> :let &colorcolumn=join(range(0,0),",")<CR>
-map <F5> :set nonumber <CR>
-nnoremap <F8> :set list!<CR>
-set term=screen-256color
+" =====================================================================
+"  ~/.vimrc — Thiago
+" =====================================================================
 
-" identificação dos caracteres especiais
-set list
-set listchars+=eol:¬,tab:»\ \,trail:§
-
-" Identifica tipos de arquivos
-syntax on
-
-" expandtab converte tab em espaço
-set expandtab
-
-" mostra tabs com 4 espaços
-set tabstop=4
-
-" Espaços na identação
-set shiftwidth=4
-set softtabstop=4
-
-" make backspace work like most other programs
-set backspace=2
-
-" configuração de identação por extensão do arquivo
-autocmd BufNewFile,BufRead *.blade.php set filetype=blade
-autocmd Filetype java setlocal tabstop=4 shiftwidth=4 softtabstop=4 expandtab!
-autocmd Filetype php,blade,twig,html,css,javascript setlocal tabstop=2 shiftwidth=2 softtabstop=2 expandtab
-autocmd Filetype yml,yaml setlocal tabstop=4 shiftwidth=4 softtabstop=4 expandtab
-
-" numeração
-set number
-set relativenumber
-
-" busca mais bonitinha
-set incsearch
-set hlsearch
-
-" encoding
-set fileencoding=utf-8
+" ---------- Básico ----------
 set encoding=utf-8
-
-" mostra estrutura de diretórios
-set wildmenu
-
+set fileencoding=utf-8
+syntax on
+filetype plugin indent on
 let mapleader = ","
 
-" NERDtree
-let NERDTreeIgnore = ['\.pyc$','\.class$']
+" ---------- Indentação ----------
+set expandtab           " converte tab em espaços
+set tabstop=4
+set shiftwidth=4
+set softtabstop=4
+set backspace=indent,eol,start
 
-" Cor das palavras erradas legível 
+autocmd BufNewFile,BufRead *.blade.php set filetype=blade
+autocmd FileType php,blade,twig,html,css,javascript
+      \ setlocal tabstop=2 shiftwidth=2 softtabstop=2 expandtab
+
+" ---------- Visual ----------
+set number
+set relativenumber
+set list
+set listchars=eol:¬,tab:»\ ,trail:§
+set incsearch
+set hlsearch
+set wildmenu            " menu de completação na linha de comando
 hi SpellBad ctermfg=red guifg=red
 
-" vim-php-refactoring-toolbox
-" let g:vim_php_refactoring_auto_validate_sg = 1
-" let g:vim_php_refactoring_auto_validate_rename = 1
-" let g:vim_php_refactoring_auto_validate_visibility = 1
-" let g:vim_php_refactoring_make_setter_fluent = 1
+" ---------- NERDTree ----------
+let NERDTreeIgnore = ['\.pyc$', '\.class$']
 
-" mappings for phpactor - vou liberando conforme eu for usando
-" nmap <Leader>cc :call phpactor#ClassNew()<CR>
-" nmap <Leader>us:call phpactor#UseAdd()<CR>
+" ---------- Atalhos ----------
+set pastetoggle=<F2>
 
-" autocomplete
-" autocmd FileType php setlocal omnifunc=phpactor#Complete
-" let g:phpactorOmniError = v:true
+" ---------- E-mail (mutt) ----------
+autocmd FileType mail setlocal textwidth=72 spell spelllang=pt_br
 
-" java
-" autocmd FileType java setlocal omnifunc=javacomplete#Complete
-" nmap <F6> <Plug>(JavaComplete-Imports-Add)
-" imap <F6> <Plug>(JavaComplete-Imports-Add)
+" =====================================================================
+"  Claude no e-mail
+"    ,cr  -> pede instruções e redige a resposta (ou arruma o e-mail novo)
+"    ,cv  -> revisa ortografia/redação do seu texto (ou da seleção visual)
+"  Nada é enviado: o texto fica no buffer para você revisar no mutt.
+" =====================================================================
 
-" victionary
-" let g:victionary#map_defaults = 0
-" nmap <Leader>pp <Plug>(victionary#define_under_cursor)
-" nmap <Leader>ss <Plug>(victionary#synonym_under_cursor)
+let g:claude_email_autor = 'Thiago Gomes Veríssimo, Chefe da Seção de Informática da FFLCH/USP'
+
+" Linha onde começa o corpo (pula cabeçalhos se o mutt usar edit_headers)
+function! s:InicioCorpo() abort
+  if getline(1) !~# '^[A-Za-z][A-Za-z0-9-]*:'
+    return 1
+  endif
+  for l:n in range(1, line('$'))
+    if getline(l:n) ==# ''
+      return l:n + 1
+    endif
+  endfor
+  return line('$') + 1
+endfunction
+
+" Última linha do seu texto: antes da citação (e da linha "Fulano escreveu:")
+" ou da assinatura "-- "
+function! s:FimTextoProprio(inicio) abort
+  let l:fim = line('$')
+  let l:achou_citacao = 0
+  for l:n in range(a:inicio, line('$'))
+    let l:l = getline(l:n)
+    if l:l =~# '^>' || l:l ==# '-- '
+      let l:fim = l:n - 1
+      let l:achou_citacao = (l:l =~# '^>')
+      break
+    endif
+  endfor
+  while l:fim >= a:inicio && getline(l:fim) =~# '^\s*$'
+    let l:fim -= 1
+  endwhile
+  if l:achou_citacao && l:fim >= a:inicio && getline(l:fim) =~# ':\s*$'
+    let l:fim -= 1
+    while l:fim >= a:inicio && getline(l:fim) =~# '^\s*$'
+      let l:fim -= 1
+    endwhile
+  endif
+  return l:fim
+endfunction
+
+" Chama o Claude Code em modo não interativo; devolve lista de linhas
+function! s:Claude(prompt) abort
+  if !executable('claude')
+    echohl ErrorMsg | echo 'claude não encontrado no PATH' | echohl None
+    return []
+  endif
+  echo 'Consultando o Claude...'
+  redraw
+  let l:saida = system('claude -p', a:prompt)
+  redraw
+  if v:shell_error
+    echohl ErrorMsg | echo 'Erro do Claude: ' . l:saida | echohl None
+    return []
+  endif
+  echo ''
+  return split(substitute(l:saida, '\n\+$', '', ''), "\n", 1)
+endfunction
+
+let s:regras = "Regras de formato:\n"
+      \ . "- Texto puro, sem markdown, com linhas de no máximo 72 colunas.\n"
+      \ . "- Não inclua assinatura (nome, cargo, contatos) nem a linha '-- '.\n"
+      \ . "- Não invente fatos, datas ou compromissos que o autor não mencionou.\n"
+      \ . "- Devolva SOMENTE o texto final, sem comentários antes ou depois.\n"
+
+function! s:ClaudeResponder() abort
+  let l:pedido = input('Claude, o que dizer? ')
+  if empty(trim(l:pedido))
+    return
+  endif
+  let l:inicio = s:InicioCorpo()
+  let l:email = join(getline(1, '$'), "\n")
+
+  if search('^>', 'nw') > 0
+    let l:prompt = "Redija a resposta a um e-mail em nome de " . g:claude_email_autor . ".\n"
+          \ . "As instruções do autor (escritas às pressas) dizem o que responder; "
+          \ . "transforme-as em um e-mail claro, cordial e direto, no mesmo idioma "
+          \ . "do e-mail original, com saudação e um fecho curto.\n"
+          \ . "Não repita nem cite o e-mail original.\n\n"
+          \ . s:regras
+          \ . "\nINSTRUÇÕES DO AUTOR:\n" . l:pedido
+          \ . "\n\nE-MAIL (buffer do mutt, com a mensagem citada):\n" . l:email
+  else
+    let l:prompt = "Escreva um e-mail em nome de " . g:claude_email_autor . ".\n"
+          \ . "O texto abaixo foi digitado às pressas: corrija e organize-o num "
+          \ . "e-mail claro e cordial, com saudação e um fecho curto, mantendo "
+          \ . "o conteúdo e o idioma.\n\n"
+          \ . s:regras
+          \ . "\nTEXTO DO AUTOR:\n" . l:pedido
+  endif
+
+  let l:linhas = s:Claude(l:prompt)
+  if empty(l:linhas)
+    return
+  endif
+  call append(l:inicio - 1, l:linhas + [''])
+  call cursor(l:inicio, 1)
+endfunction
+
+function! s:ClaudeRevisar(temrange, l1, l2) abort
+  if a:temrange
+    let [l:ini, l:fim] = [a:l1, a:l2]
+  else
+    let l:ini = s:InicioCorpo()
+    let l:fim = s:FimTextoProprio(l:ini)
+  endif
+  if l:fim < l:ini
+    echo 'Nada para revisar.'
+    return
+  endif
+  let l:texto = join(getline(l:ini, l:fim), "\n")
+  let l:prompt = "Revise o texto abaixo: ortografia, gramática, pontuação, "
+        \ . "concordância e frases mal construídas. Mantenha o sentido, o tom, "
+        \ . "o idioma e o estilo do autor; não acrescente conteúdo e não reescreva "
+        \ . "o que já está bom. Preserve os parágrafos, a saudação e o fecho.\n\n"
+        \ . s:regras
+        \ . "\nTEXTO:\n" . l:texto
+  let l:linhas = s:Claude(l:prompt)
+  if empty(l:linhas)
+    return
+  endif
+  silent execute l:ini . ',' . l:fim . 'delete _'
+  call append(l:ini - 1, l:linhas)
+  call cursor(l:ini, 1)
+endfunction
+
+command! ClaudeResponder call s:ClaudeResponder()
+command! -range ClaudeRevisar call s:ClaudeRevisar(<range>, <line1>, <line2>)
+
+nnoremap <Leader>cr :ClaudeResponder<CR>
+nnoremap <Leader>cv :ClaudeRevisar<CR>
+xnoremap <Leader>cv :ClaudeRevisar<CR>
+
+" =====================================================================
+"  Rodapé de ajuda: janela fixa de 3 linhas no pé da tela
+"    ,a  esconde/mostra
+" =====================================================================
+let s:rodape = [
+      \ ' ,cr resposta claude | ,cv revisão claude | F2 colar | ,a esconde ajuda',
+      \ ]
+
+function! s:JanelasRodape() abort
+  return filter(range(1, winnr('$')),
+        \ {_, w -> getbufvar(winbufnr(w), '&filetype') ==# 'rodape'})
+endfunction
+
+function! s:RodapeAlternar() abort
+  let l:abertas = s:JanelasRodape()
+  if !empty(l:abertas)
+    for l:w in reverse(l:abertas)
+      execute l:w . 'close'
+    endfor
+    return
+  endif
+  let l:volta = win_getid()
+  execute 'botright ' . len(s:rodape) . 'new'
+  setlocal buftype=nofile bufhidden=wipe nobuflisted noswapfile
+  setlocal nonumber norelativenumber nolist nospell winfixheight
+  setlocal statusline=\ Atalhos
+  call setline(1, s:rodape)
+  setlocal nomodifiable filetype=rodape
+  if exists('+wincolor')
+    setlocal wincolor=Comment
+  endif
+  call win_gotoid(l:volta)
+endfunction
+
+" Ao sair (:q, :wq, :x, ZZ) da última janela de verdade, fecha o rodapé junto
+function! s:FechaRodapeAoSair() abort
+  if &filetype ==# 'rodape'
+    return
+  endif
+  let l:rodapes = s:JanelasRodape()
+  if winnr('$') - len(l:rodapes) == 1
+    for l:w in reverse(l:rodapes)
+      execute l:w . 'close'
+    endfor
+  endif
+endfunction
+
+augroup rodape
+  autocmd!
+  autocmd VimEnter * call s:RodapeAlternar()
+  autocmd QuitPre * call s:FechaRodapeAoSair()
+augroup END
+
+nnoremap <Leader>a :call <SID>RodapeAlternar()<CR>
